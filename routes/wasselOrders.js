@@ -1438,6 +1438,13 @@ const [[order]] = await db.query(`
     w.payment_method,
 
     w.customer_id,
+    w.captain_id,
+    w.branch_id,
+    w.restaurant_id,
+    r.name AS restaurant_name,
+    r.address AS restaurant_address,
+    r.latitude AS restaurant_lat,
+    r.longitude AS restaurant_lng,
     c.name AS customer_name,
 
     w.created_at,
@@ -1448,6 +1455,7 @@ const [[order]] = await db.query(`
 
   FROM wassel_orders w
   LEFT JOIN customers c ON c.id = w.customer_id
+  LEFT JOIN restaurants r ON r.id = w.restaurant_id
   LEFT JOIN wassel_transport_methods tm ON tm.id = w.transport_method_id
   LEFT JOIN wassel_order_types wt ON wt.id = w.order_type
   LEFT JOIN customer_addresses ca_from ON ca_from.id = w.from_address_id
@@ -1465,6 +1473,18 @@ const [[order]] = await db.query(`
         message: "الطلب غير موجود"
       });
 
+    }
+
+    if (req.user?.role === "captain") {
+      const sameCaptain = Number(order.captain_id) === Number(req.user.id);
+      const sameBranch =
+        Number(order.branch_id) === Number(req.user.branch_id);
+      if (!sameCaptain && !(sameBranch && !order.captain_id)) {
+        return res.status(403).json({
+          success: false,
+          message: "هذا الطلب ليس لفرعك",
+        });
+      }
     }
 
 

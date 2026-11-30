@@ -1474,6 +1474,8 @@ SELECT
   o.coupon_code,
   o.payment_method,
   o.bank_id,
+  o.captain_id,
+  o.branch_id,
   pm.company AS bank_name,
   pm.account_number AS bank_account_number
 
@@ -1498,10 +1500,19 @@ WHERE o.id=?
    إذا وجد الطلب العادي
 ========================= */
 
-if(rows.length){
+if(rows.length && String(req.query.type || "").toLowerCase() !== "manual" && String(req.query.type || "").toLowerCase() !== "wassel"){
 
   const order = rows[0];
+  let allowRegular = true;
+  if (req.user?.role === "captain") {
+    const sameCaptain = Number(order.captain_id) === Number(req.user.id);
+    const sameBranchUnassigned =
+      !order.captain_id &&
+      Number(order.branch_id) === Number(req.user.branch_id);
+    allowRegular = sameCaptain || sameBranchUnassigned;
+  }
 
+  if (allowRegular) {
   const [items] = await db.query(`
     SELECT 
       oi.id,
@@ -1551,6 +1562,7 @@ if(rows.length){
   order.restaurants = restaurants;
 
   return res.json({ success:true, order });
+  }
 }
 
 
@@ -1601,15 +1613,19 @@ WHERE order_id=?
 
 manual.restaurants = [{
   id: manual.restaurant_id,
-  name: manual.restaurant_name,
+  name: manual.restaurant_name || manual.from_address || "طلب يدوي",
   restaurant_image: manual.restaurant_image,
   items: items.map(i => ({
+    id: i.id,
     name: i.name,
-    quantity: i.qty,
+    product_name: i.name,
+    price: Number(i.price || 0),
+    quantity: Number(i.qty || 1),
     subtotal: i.total
   })),
   total: items.reduce((s,i)=>s + Number(i.total),0)
 }];
+manual.is_manual = 1;
 
 res.json({
   success:true,

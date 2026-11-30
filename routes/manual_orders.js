@@ -66,6 +66,7 @@ MAX(n.name) AS neighborhood_name,
   MAX(ca.longitude) AS longitude,
 
   /* المطعم */
+  MAX(w.from_address) AS from_address,
   MAX(r.name)    AS restaurant_name,
   MAX(r.phone)   AS restaurant_phone,
   MAX(r.address) AS restaurant_address,
