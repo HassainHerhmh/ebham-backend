@@ -183,47 +183,41 @@ router.put(
         params.push(sort_order);
       }
 
-      if (bodyImageUrl || req.files?.image?.[0]) {
-        let image_url = bodyImageUrl || null;
-
-        if (req.files?.image?.[0]) {
-          const result = await uploadToCloudinary(
-            req.files.image[0].buffer,
-            "types"
-          );
-          image_url = result.secure_url;
+      const resolveTypeImage = async (file, bodyUrl) => {
+        if (file) {
+          const result = await uploadToCloudinary(file.buffer, "types");
+          return result.secure_url;
         }
+        if (bodyUrl !== undefined) {
+          const trimmed = String(bodyUrl).trim();
+          return trimmed || null;
+        }
+        return undefined;
+      };
 
+      const image_url = await resolveTypeImage(
+        req.files?.image?.[0],
+        bodyImageUrl
+      );
+      if (image_url !== undefined) {
         updates.push("image_url=?");
         params.push(image_url);
       }
 
-      if (bodyOutlineUrl || req.files?.image_outline?.[0]) {
-        let image_outline_url = bodyOutlineUrl || null;
-
-        if (req.files?.image_outline?.[0]) {
-          const result = await uploadToCloudinary(
-            req.files.image_outline[0].buffer,
-            "types"
-          );
-          image_outline_url = result.secure_url;
-        }
-
+      const image_outline_url = await resolveTypeImage(
+        req.files?.image_outline?.[0],
+        bodyOutlineUrl
+      );
+      if (image_outline_url !== undefined) {
         updates.push("image_outline_url=?");
         params.push(image_outline_url);
       }
 
-      if (bodyColorUrl || req.files?.image_color?.[0]) {
-        let image_color_url = bodyColorUrl || null;
-
-        if (req.files?.image_color?.[0]) {
-          const result = await uploadToCloudinary(
-            req.files.image_color[0].buffer,
-            "types"
-          );
-          image_color_url = result.secure_url;
-        }
-
+      const image_color_url = await resolveTypeImage(
+        req.files?.image_color?.[0],
+        bodyColorUrl
+      );
+      if (image_color_url !== undefined) {
         updates.push("image_color_url=?");
         params.push(image_color_url);
       }
