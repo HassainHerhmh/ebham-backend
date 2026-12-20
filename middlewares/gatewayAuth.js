@@ -25,6 +25,7 @@ export function requireGatewayAuth(req, res, next) {
   const token = readBearerToken(req);
   if (!token) {
     recordGatewayAuthFailure(req);
+    console.error("[SMS] رفض اتصال البوابة | السبب=لا يوجد توكن في الطلب");
     return res.status(401).json(UNAUTHORIZED);
   }
 
@@ -36,6 +37,7 @@ export function requireGatewayAuth(req, res, next) {
 
   if (token.length < MIN_TOKEN_LENGTH || !secureCompare(token, gatewayToken)) {
     recordGatewayAuthFailure(req);
+    console.error("[SMS] رفض اتصال البوابة | السبب=توكن البوابة غير مطابق");
     return res.status(401).json(UNAUTHORIZED);
   }
 
@@ -44,6 +46,7 @@ export function requireGatewayAuth(req, res, next) {
     const deviceId = readDeviceId(req);
     if (!deviceId || !secureCompare(deviceId, gatewayDeviceId)) {
       recordGatewayAuthFailure(req);
+      console.error("[SMS] رفض اتصال البوابة | السبب=معرّف جهاز البوابة غير مطابق");
       return res.status(401).json(UNAUTHORIZED);
     }
   }

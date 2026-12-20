@@ -10,6 +10,7 @@ import auth from "./middlewares/auth.js";
 import { ensureSchema } from "./utils/ensureSchema.js";
 import { joinDashboardBranchRooms } from "./utils/adminRealtime.js";
 import { expireIdleHumanChats } from "./utils/supportHumanSession.js";
+import { reportSmsGatewayHealth } from "./services/smsGateway.service.js";
 
 /* =========================
    Load ENV أولاً (مهم جداً)
@@ -723,5 +724,9 @@ io.on("connection", (socket) => {
         console.error("Idle human chat expire:", error?.message || error);
       });
     }, 60 * 1000);
+    reportSmsGatewayHealth();
+    setInterval(() => {
+      reportSmsGatewayHealth();
+    }, 30 * 1000);
   });
 })();

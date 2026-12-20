@@ -24,6 +24,7 @@ export function gatewayRequestRateLimit(req, res, next) {
   const ip = clientIp(req);
   const lockUntil = authLocks.get(ip);
   if (lockUntil && Date.now() < lockUntil) {
+    console.error("[SMS] رفض اتصال البوابة | السبب=محاولات دخول كثيرة من نفس الجهاز");
     return res.status(429).json({ message: "محاولات كثيرة — حاول لاحقاً" });
   }
   if (lockUntil) prune(authLocks, ip);
@@ -36,6 +37,7 @@ export function gatewayRequestRateLimit(req, res, next) {
   }
   bucket.count += 1;
   if (bucket.count > REQUEST_MAX) {
+    console.error("[SMS] رفض اتصال البوابة | السبب=طلبات كثيرة من البوابة");
     return res.status(429).json({ message: "طلبات كثيرة — حاول لاحقاً" });
   }
   next();

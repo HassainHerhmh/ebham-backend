@@ -19,7 +19,7 @@ import {
   respondOtpBanned,
 } from "../services/otpBan.service.js";
 import { ensureCustomersI18nSchema } from "../utils/catalogI18n.js";
-import { safeError } from "../utils/safeLog.js";
+import { maskPhone, safeError } from "../utils/safeLog.js";
 import {
   isPlayReviewLogin,
   isPlayReviewPhone,
@@ -252,6 +252,9 @@ router.post("/verify-otp", async (req, res) => {
       );
 
       if (!otpRows.length) {
+        console.log(
+          `[OTP] تحقق فاشل | رقم=${maskPhone(normalizedPhone)} | السبب=رمز غير صحيح أو منتهي الصلاحية`
+        );
         const failure = await recordOtpFailure(db, normalizedPhone);
         if (failure.banned && failure.ban) {
           return respondOtpBanned(res, failure.ban);
@@ -358,12 +361,18 @@ router.post("/send-otp", async (req, res) => {
     const { phone } = req.body;
 
     if (!phone) {
+      console.log("[OTP] طلب كود مرفوض | السبب=رقم الهاتف مطلوب");
       return res.json({ success: false, message: "رقم الهاتف مطلوب" });
     }
 
     const normalizedPhone = normalizePhone(phone);
+    const health = await smsGateway.getGatewayHealth();
+    console.log(
+      `[OTP] طلب كود | رقم=${maskPhone(normalizedPhone)} | البوابة=${health.online ? "متصلة" : "غير متصلة"} | آخر ظهور=${smsGateway.formatGatewayAge(health.ageSeconds)} | السبب=${health.reason}`
+    );
 
     if (isPlayReviewPhone(normalizedPhone)) {
+      console.log(`[OTP] رقم مراجعة المتجر | رقم=${maskPhone(normalizedPhone)} | لم تُرسل رسالة`);
       return res.json({
         success: true,
         message: "تم إرسال رمز التحقق بنجاح",
@@ -374,6 +383,7 @@ router.post("/send-otp", async (req, res) => {
       await assertOtpNotBanned(db, normalizedPhone);
     } catch (banErr) {
       if (banErr.code === "OTP_BANNED") {
+        console.log(`[OTP] طلب كود مرفوض | رقم=${maskPhone(normalizedPhone)} | السبب=الرقم محظور مؤقتاً`);
         return respondOtpBanned(res, banErr.ban);
       }
       throw banErr;
@@ -400,8 +410,16 @@ router.post("/send-otp", async (req, res) => {
         message: smsGateway.buildOtpMessage(code),
         smsType: "otp",
       });
+      if (!health.online) {
+        console.error(
+          `[OTP] الكود لن يصل الآن | رقم=${maskPhone(normalizedPhone)} | السبب=${health.reason}`
+        );
+      }
     } catch (smsErr) {
       safeError("SMS_QUEUE", smsErr);
+      console.error(
+        `[OTP] فشل وضع الكود في الطابور | رقم=${maskPhone(normalizedPhone)} | السبب=${smsErr?.message || smsErr}`
+      );
     }
 
     return res.json({
