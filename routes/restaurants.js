@@ -144,6 +144,92 @@ async function getLatLngFromMapUrl(url) {
 const router = express.Router();
 
 /* ======================================================
+   🟢 (APP) بحث المحلات والمنتجات
+====================================================== */
+router.get("/app/search", async (req, res) => {
+  try {
+    await ensureRestaurantI18nSchema();
+    await ensureProductsI18nSchema();
+
+    const q = String(req.query.q || "").trim();
+    if (q.length < 1) {
+      return res.json({ success: true, restaurants: [], products: [] });
+    }
+
+    const branch = req.headers["x-branch-id"] || null;
+    const like = `%${q}%`;
+    const branchSql = branch && branch !== "null" ? "AND r.branch_id = ?" : "";
+    const branchParams = branch && branch !== "null" ? [branch] : [];
+
+    const [restaurants] = await db.query(
+      `
+      SELECT
+        r.id,
+        r.name,
+        r.name_en,
+        r.address,
+        r.address_en,
+        r.image_url,
+        r.branch_id,
+        r.type_id,
+        r.display_type,
+        r.delivery_time
+      FROM restaurants r
+      WHERE (r.name LIKE ? OR IFNULL(r.name_en, '') LIKE ?)
+      ${branchSql}
+      ORDER BY r.sort_order ASC, r.id ASC
+      LIMIT 30
+      `,
+      [like, like, ...branchParams]
+    );
+
+    const [products] = await db.query(
+      `
+      SELECT
+        p.id,
+        p.name,
+        p.name_en,
+        p.price,
+        p.image_url,
+        r.id AS restaurant_id,
+        r.name AS restaurant_name,
+        r.name_en AS restaurant_name_en,
+        r.display_type,
+        r.image_url AS restaurant_image
+      FROM products p
+      INNER JOIN restaurants r ON (
+        EXISTS (
+          SELECT 1
+          FROM product_restaurants pr
+          WHERE pr.product_id = p.id AND pr.restaurant_id = r.id
+        )
+        OR (
+          NOT EXISTS (
+            SELECT 1 FROM product_restaurants pr2 WHERE pr2.product_id = p.id
+          )
+          AND p.restaurant_id = r.id
+        )
+      )
+      WHERE (p.name LIKE ? OR IFNULL(p.name_en, '') LIKE ?)
+      ${branchSql}
+      ORDER BY p.id DESC
+      LIMIT 40
+      `,
+      [like, like, ...branchParams]
+    );
+
+    res.json({
+      success: true,
+      restaurants: restaurants || [],
+      products: products || [],
+    });
+  } catch (err) {
+    console.error("APP SEARCH ERROR:", err?.message || err);
+    res.status(500).json({ success: false, restaurants: [], products: [] });
+  }
+});
+
+/* ======================================================
    🟢 (APP) جلب فئات مطعم معيّن للتطبيق
 ====================================================== */
 router.get("/app/:id/categories", async (req, res) => {
